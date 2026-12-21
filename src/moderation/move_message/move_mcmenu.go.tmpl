@@ -1,0 +1,74 @@
+{{/*
+	Moves messages from one discord channel to another.
+	See <https://yagpdb-cc.github.io/moderation/move-message> for more information.
+
+	Author: Mothka <https://github.com/mothka/>
+*/}}
+
+{{/* configuration values */}}
+
+
+{{/* Can you move messages from people with roles ranked the same or higher than your own? (e.g. can mods move messages from other mods or admins?) 
+0 for no, 1 for yes. 
+*/}}
+{{$permission := 0}}
+
+
+{{/* end configuration - don't edit below */}}
+
+
+{{/* helpers */}}
+{{$su := .Author}}
+{{$u := .TargetUser}}
+{{$mem := .TargetMember}}
+{{$name := or $u.Globalname $u.Username}}
+
+{{if $mem}}
+    {{$name = or $mem.Nick $name}}
+{{end}}
+
+{{/* check rank */}}
+{{if $mem}}
+    {{if not $permission}}
+        {{if not (memberAbove (getMember $su.ID) $mem)}}
+            {{sendResponse nil (complexMessage 
+                "ephemeral" true 
+                "content" "Sorry, but you cannot move messages from people with roles ranked the same or higher than yourself."
+            )}}
+            {{return}}
+        {{end}}
+    {{end}}
+{{end}}
+
+
+{{/* build modal */}}
+{{$destination := cmenu 
+    "type" "channel"
+    "custom_id" "destination"
+    "max_values" 1
+    "channel_types" (cslice 0 11)
+    "required" true
+}}
+{{$dlabel := clabel 
+    "label" "Destination channel"
+    "description" "Move the message to:"
+    "component" $destination
+}}
+
+{{$msg := ctextInput
+    "custom_id" "msg"
+    "style" 2
+    "max_length" 1500
+}}
+{{$mlabel := clabel 
+    "label" "Optional message"
+    "description" (print "It will start with \"@" $name ":\"")
+    "component" $msg
+}}
+
+{{$modal := modalBuilder (print "movemsg-" $u.ID "-" .Message.ID)
+    "Move Message"
+    $dlabel
+    $mlabel
+}}
+{{sendModal $modal}}

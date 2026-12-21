@@ -1,0 +1,116 @@
+{{/*
+	Moves messages from one discord channel to another.
+	See <https://yagpdb-cc.github.io/moderation/move-message> for more information.
+
+	Author: Mothka <https://github.com/mothka/>
+*/}}
+
+{{/* configuration values */}}
+
+{{/* Your channel for logs - use 0 for no logs */}}
+{{$log_channel := 0}} 
+
+{{/* Always add this to the beginning of the "message was moved" post - Put "" for nothing */}}
+{{$prefix := "Message from moderator:"}}
+
+{{/* default "message was moved" text - it will always mention the user first */}}
+{{$default := "Your message has been moved. Please continue your conversation here instead."}}
+
+{{/* end configuration - don't edit below */}}
+
+{{/* .CustomID is: movemsg-AuthorID-MessageID */}}
+
+{{$parts := split .StrippedID "-"}}
+{{$uid := index $parts 0}}
+{{$mid := index $parts 1}}
+
+{{$mlink := (getMessage nil $mid).Link}}
+
+{{$m := .ModalValues}}
+{{$ch := toInt (index $m.destination.value 0)}}
+{{$msg1 := $m.msg.value}}
+{{if not $msg1}}
+    {{$msg1 = $default}}
+{{end}}
+
+{{$author := print "<$" $uid ">"}}
+
+{{$msg := print "-# **" $prefix "**\n" $author ": " $msg1}}
+
+{{/* don't move to the channel we're already in */}}
+{{if eq $ch .Channel.ID}}
+    {{sendResponse nil (complexMessage 
+        "ephemeral" true 
+        "content" (print .User.Mention ":\nYou can't move [the message](<" $mlink ">) to a channel it's already in.")
+        )
+    }}
+    {{return}}
+{{end}}
+
+{{/* make sure user can access channel we're moving to */}}
+{{if (getMember $uid)}}
+    {{$destination := getChannelOrThread $ch}}
+    {{$perms := getTargetPermissionsIn $uid $ch}}
+    {{$canView := bitwiseAnd $perms (bitwiseLeftShift 1 10)}}
+    {{$canSend := bitwiseAnd $perms (bitwiseLeftShift 1 11)}}
+    {{if $destination.IsThread}}
+        {{$canSend = bitwiseAnd $perms (bitwiseLeftShift 1 38)}}
+    {{end}}
+
+    {{if and (not $canView) (not $canSend)}}
+        {{sendResponse nil (complexMessage 
+            "ephemeral" true 
+            "content" (print .User.Mention ":\n\n" $author " doesn't have permission to see or send messages in <#" $ch ">, so you can't move [their message](<" $mlink ">) there.")
+        )}}
+    {{return}}
+    {{end}}
+
+{{end}}
+
+{{/* acknowledge modal immediately so it closes */}}
+{{$response := sendResponseRetID nil (complexMessage 
+    "ephemeral" true 
+    "content" "-# Moving message..."
+)}}
+
+{{/* actually move the messages */}}
+{{$fwd := sendMessageRetID $ch (complexMessage
+    "silent" true 
+    "forward" (sdict
+        "channel" .Channel.ID
+        "message" $mid
+    )
+) }}
+{{$link := (getMessage $ch $fwd).Link}}
+
+{{$id := sendMessageNoEscapeRetID $ch (complexMessage 
+    "reply" $fwd 
+    "content" $msg
+)}}
+
+{{/* log the move */}}
+{{if $log_channel}}
+    {{sendMessage $log_channel (complexMessage 
+        "allowed_mentions" nil
+        "content" (print "## ⏩ " .User.Mention " moved [a message](<" $link ">) from " .Channel.Mention " to <#" $ch ">\n-# The message's author was " $author " (ID: " $uid ")" )
+        )}}
+
+    {{sendMessage $log_channel (complexMessage
+        "forward" (sdict
+            "channel" $ch
+            "message" $id
+        )
+    ) }}
+{{end}}
+
+{{/* delete the message they replied to originally */}}
+{{deleteMessage nil $mid 0 }}
+{{sendMessage nil (complexMessage 
+    "silent" true 
+    "content" (print "-# *[A message](<" $link ">) was moved to <#" $ch ">.*")
+)}}
+
+{{try}}
+    {{deleteInteractionResponse nil $response 0}}
+{{catch}}
+{{end}}
