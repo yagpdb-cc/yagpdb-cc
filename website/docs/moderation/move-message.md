@@ -71,7 +71,8 @@ __Channel restrictions__
 
 ## Command Usage
 
-Right click or long press on any message. If you have permission to the move the message, a modal (form pop-up) will appear. Fill out the fields, hit the submit button, and the message will be moved.
+Right click or long press on any message, select "Apps" then "YAGPDB".    
+If you have permission to the move the message, a modal (form pop-up) will appear. Fill out the fields, hit the submit button, and the message will be moved.
 
 If you don't have permission to move the message, you will receive an ephemeral error.
 
