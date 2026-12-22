@@ -51,10 +51,10 @@
 {{if (getMember $uid)}}
     {{$destination := getChannelOrThread $ch}}
     {{$perms := getTargetPermissionsIn $uid $ch}}
-    {{$canView := bitwiseAnd $perms (bitwiseLeftShift 1 10)}}
-    {{$canSend := bitwiseAnd $perms (bitwiseLeftShift 1 11)}}
+    {{$canView := bitwiseAnd $perms .Permissions.ViewChannel}}
+    {{$canSend := bitwiseAnd $perms .Permissions.SendMessages}}
     {{if $destination.IsThread}}
-        {{$canSend = bitwiseAnd $perms (bitwiseLeftShift 1 38)}}
+        {{$canSend = bitwiseAnd $perms .Permissions.SendMessagesInThreads}}
     {{end}}
 
     {{if and (not $canView) (not $canSend)}}
