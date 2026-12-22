@@ -36,6 +36,9 @@
 {{$author := print "<@" $uid ">"}}
 
 {{$msg := print "-# **" $prefix "**\n" $author ": " $msg1}}
+{{if not $prefix}}
+    {{$msg = print $author ": " $msg1}}
+{{end}}
 
 {{/* don't move to the channel we're already in */}}
 {{if eq $ch .Channel.ID}}
