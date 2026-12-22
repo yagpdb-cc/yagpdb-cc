@@ -39,8 +39,7 @@ __Channel restrictions__<br />
 
 - `$maxAge`<br />
   How old a message can be before it cannot be added to the starboard anymore.<br />
-  The time format is `1y2mo3w4d5h6m7s` which translates to 1 year, 2 months, 3 weeks, 4 days, 5 hours, 6 minutes, and 7 seconds.<br />
-  For the default, `"2w"` is 2 weeks.<br />
+  The time structure is (mo)nth, (w)eek, (d)ay, (h)our. For the default, `"2w"` is 2 weeks.<br />
   You *must* have a max age. Making it too long may cause problems with your database, especially if you have a very active starboard.
 
 - `$color`<br />
