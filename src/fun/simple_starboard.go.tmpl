@@ -1,0 +1,128 @@
+{{/* 
+Allows users to react to messages with stars. If it reaches a threshold, it will be sent in the starboard channel.
+
+See <https://yagpdb-cc.github.io/fun/simplified-starboard/> for more information.
+
+Author: Mothka <https://github.com/mothka>
+*/}}
+
+{{/* configurable values */}}
+
+{{$starChannel := 0}}{{/* ID of starboard channel - required */}}
+{{$starEmoji := "⭐"}} {{/* if you want a custom emoji, use "name:id" */}}
+
+{{$threshold := 5}}{{/* how many reactions needed to move to starboard */}}
+{{$maxAge := "2w"}}{{/* how old a post can be before it can't be added to starboard anymore */}}
+{{$color := 16744192}}{{/* embed color */}}
+
+{{/* end of config - don't edit below */}}
+
+{{$time := toDuration $maxAge}}
+{{$sec := toInt $time.Seconds }} {{/* for db expiry */}}
+
+{{$msg := .Message }}
+{{$ch := .Channel}}
+{{$db := dbGet $msg.ID "starboard"}}
+
+{{if eq $ch.ID $starChannel}}
+    {{/* Don't starboard things in the starboard channel */}}
+	{{return}}
+{{end}}
+
+{{if $db}}
+    {{/* don't double-add starboard messages */}}
+	{{return}}
+{{end}}
+
+{{/* count stars */}}
+{{$count := 0}}
+{{if and (le (currentTime.Sub $msg.Timestamp.Parse) $time) }}
+
+	{{range $msg.Reactions}}
+		{{- if eq .Emoji.APIName $starEmoji -}}
+			{{- $count = .Count -}}
+		{{- end -}}
+	{{- end}}
+
+	{{if $count}}
+		{{if (eq $threshold $count)}}
+			{{dbSetExpire $msg.ID "starboard" "1" $sec}}
+   
+            {{/* time differential */}}
+            {{$now := currentTime.Unix}}
+            {{$unix := $msg.Timestamp.Parse.Unix}}
+            {{$source := print "\n\n**Originally posted:** <t:" $unix "> (<t:" $unix ":R>) \n**Added to starboard:** <t:" $now}}
+
+            {{$postdate := formatTime $msg.Timestamp.Parse "Mon 02-Jan-2006"}}
+            {{$current := formatTime currentTime "Mon 02-Jan-2006"}}
+
+            {{if eq $postdate $current}}
+                {{$elapsed := sub $now $unix}}
+                {{$duration := toDuration (print $elapsed "s")}}
+
+                {{$source = print $source ":t> (" (humanizeDurationMinutes $duration) " later)"}}
+            {{else}}
+                {{$source = print $source ">"}}
+            {{end}}
+
+            {{/* Link creation */}}
+            {{$link := print "\n**Channel: **" $ch.Mention " • [Message link](" $msg.Link ")"}}
+
+            {{if $ch.IsThread}}
+                {{$name := $ch.Name}}
+                {{$r := `((<a?:[\w~]{2,32}:\d{17,19}>)|[\x{1f1e6}-\x{1f1ff}]{2}|\p{So}\x{fe0f}?[\x{1f3fb}-\x{1f3ff}]?(\x{200D}\p{So}\x{fe0f}?[\x{1f3fb}-\x{1f3ff}]?)*|[#\d*]\x{FE0F}?\x{20E3})`}} {{/* regex for emoji */}}
+                {{if reFind $r $name}} {{/* make link-safe thread name */}}
+                    {{$name = trimSpace (joinStr "" (reSplit $r $name))}}
+                {{end}}
+
+                {{$tlink := print "<#" $ch.ParentID "> • [" $name "](" $ch.Link ")"}}
+
+                {{$link = print "\n**Channel: **" $tlink " • [Message link](" $msg.Link ")"}}
+            {{end}}
+
+            {{/* author name */}}
+            {{$author := $msg.Author}}
+            {{$authorname := or $author.Globalname $author.Username}}
+
+            {{if ($amem := getMember $author.ID)}}
+                {{$authorname = or $amem.Nick $authorname}}
+            {{end}}
+
+
+            {{/* add to starboard */}}
+
+			{{/* credit embed */}}
+			{{$postembed := cembed
+                "color" $color 
+                "title" "**Above Message Information**"
+                "description" (print "**Author:** <@" $author.ID "> (" $authorname ")" $link $source )
+                "thumbnail" (sdict "url" ($author.AvatarURL "512") )
+			}}
+
+			{{/* forward the message */}}
+			{{$p := sendMessageRetID $starChannel (complexMessage
+				"forward" (sdict
+					"channel" $ch.ID
+					"message" $msg.ID
+				)
+			)}}
+
+			{{/* post credit embed below it */}}
+			{{sendMessage $starChannel (complexMessage 
+                "silent" true
+                "embed" $postembed
+            )}}
+			
+			{{/* announce it was sent to the starboard */}}
+            {{$announce := complexMessage 
+                "reply" $msg.ID 
+                "content" "🎉💫" 
+                "embed" (cembed 
+                "description" (print "This message was just added to <#" $starChannel ">! \nView it [here](https://discord.com/channels/" .Guild.ID "/" $starChannel "/" $p ")." ) 
+                "color" $color)
+            }}
+            
+			{{sendMessage $ch.ID $announce}}
+		{{end}}
+	{{end}}
+{{end}}
