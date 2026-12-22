@@ -52,6 +52,18 @@ __Channel restrictions__<br />
 
 ```
 
+## Cleanup from previous Starboard custom commands
+
+If you used the custom commands "Starboard V1" or "Starboard V2" that were previously available on this site, you may wish to clean up its database entries.
+
+To do this, use the `/customcommands eval` slash command with the following input:
+
+```
+{{dbDel 0 "starboardMessages"}}
+{{dbDel 0 "starboardReactions"}}
+Finished!
+```
+
 ## Author
 
 This custom command was written by [@mothka](https://github.com/mothka).
