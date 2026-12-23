@@ -56,7 +56,7 @@ __Channel restrictions__
 
 ## Configuration for command 2
 
-- 📌 `$log_channel`<br/>
+- `$log_channel`<br/>
   If you want to keep logs of moved messages, replace `0` with the log channel ID.
 - `$prefix`<br />
   This text will display before any "Your message was moved" text in the new destination. If you don't want anything additional, use `""`.
