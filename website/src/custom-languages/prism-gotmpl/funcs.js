@@ -122,6 +122,7 @@ export const funcs = [
 	'getRoleName',
 	'getTargetPermissionsIn',
 	'getThread',
+	'getWarnings',
 	'giveRole',
 	'giveRoleID',
 	'giveRoleName',
